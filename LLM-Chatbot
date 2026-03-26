@@ -1,0 +1,72 @@
+from openai import OpenAI
+import subprocess
+import tempfile
+
+client = OpenAI(api_key="your_api_key_here")
+
+def get_ai_fix(code, error=""):
+    prompt = f"""
+    Fix the following Python code and explain the issue.
+    Code:
+    {code}
+    Error:
+    {error}
+    """
+
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}]
+    )
+
+    return response.choices[0].message.content
+
+
+def run_code(code):
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".py") as f:
+            f.write(code.encode())
+            filename = f.name
+
+        result = subprocess.run(
+            ["python", filename],
+            capture_output=True,
+            text=True,
+            timeout=5
+        )
+
+        if result.returncode == 0:
+            return True, result.stdout
+        else:
+            return False, result.stderr
+
+    except Exception as e:
+        return False, str(e)
+
+
+def debug_loop(code):
+    for i in range(3):  # max retries
+        success, output = run_code(code)
+
+        if success:
+            print(" Working Code:\n", code)
+            print("Output:", output)
+            return
+
+        print("Error:", output)
+
+        ai_response = get_ai_fix(code, output)
+
+        print("\nAI Suggestion:\n", ai_response)
+
+        # simple extraction (you can improve this)
+        code = ai_response  
+
+    print("Failed after multiple attempts")
+
+
+# Example broken code
+buggy_code = """
+print("Hello"
+"""
+
+debug_loop(buggy_code)
